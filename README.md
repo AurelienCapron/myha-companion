@@ -1,4 +1,4 @@
-# Myha Companion 2.4.0
+# Myha Companion 2.5.0
 
 PWA statique en français pour une ou plusieurs centrales Myha. HTML, CSS, JS natif et générateur QR embarqué. Aucun service applicatif, outil de compilation ou appel à un CDN. Les SMS sont préparés sur le téléphone. La messagerie demande la confirmation de l’utilisateur.
 
@@ -32,3 +32,11 @@ Modèles établis à partir des fonctions de la V900, notamment interpreteur.cpp
 Lancer node tests/check.cjs avec Node 20 ou plus récent. Les tests simulent le DOM, le stockage, les liens iOS et Android et le cache. Vérifier sur téléphones la mise à jour depuis V1, l’ouverture hors ligne, l’icône Safari, les commandes avec accents, les sauvegardes et la lecture du QR. Utiliser un numéro de test autorisé et vérifier la réponse de la centrale avant diffusion.
 
 Le pictogramme maison est celui de la V1. Le générateur local qr.js est adapté des modules QRCode de qrcode-terminal. Voir NOTICE.txt.
+
+## Notices du 22 novembre 2026
+
+Le guide local notices.js reprend des exemples et des adaptations des manuels Radio et Mixte fournis par Domethic System. Les références sont les numéros imprimés. Les PDF complets ne sont pas publiés. Le guide est sélectif et ne couvre ni le câblage, ni les procédures administrateur, ni la remise à zéro.
+
+Les anciennes installations passent à « À préciser ». Choisir le modèle dans la configuration de chaque centrale. Seules les commandes communes sont proposées dans le guide en attendant ce choix. Les anciennes commandes restent inchangées, y compris les fiches fil pilote et les scénarios personnalisés. Pour adopter les nouveaux modèles, modifier la fiche et choisir Régénérer après vérification des textes à conserver.
+
+Les actions de scénario sont reliées par « et ». Pour définir une macro, saisir son nom et ses ordres puis envoyer la définition avec « = ». Le numéro d’une macro ou d’un programme doit être lu dans la réponse de la centrale, jamais déduit de la position de la fiche. L’envoi des commandes reste manuel. Vérifier les retours sur le matériel installé.

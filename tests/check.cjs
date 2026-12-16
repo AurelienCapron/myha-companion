@@ -26,7 +26,7 @@ function test(userAgent){
     alert:m=>{if(m!=='Lien copié.')throw Error(m)},confirm:()=>true,structuredClone,TextEncoder,TextDecoder,atob,btoa};
   vm.createContext(env);
   const run=s=>vm.runInContext(s,env);
-  for(const name of ['qr.js','app.js'])run(fs.readFileSync(name,'utf8'));
+  for(const name of ['qr.js','notices.js','app.js'])run(fs.readFileSync(name,'utf8'));
   const click=text=>ids.form.querySelectorAll('button').find(b=>b.textContent===text).onclick();
   const inputs=()=>ids.form.querySelectorAll('input');
   const submit=()=>ids.form.onsubmit({preventDefault(){}});
@@ -58,6 +58,20 @@ function test(userAgent){
   run('offer(JSON.parse(JSON.stringify(state)));assistant();historyView();install();contacts()');
   assert.throws(()=>run('parse({version:1,phone:"?body=1",devices:[]})'));
   for(let i=0;i<4;i++)run('go('+i+')');
+  assert.equal(run("schedule('Allume le chauffe-eau','Tous les jours','22:00','','05:00')"),'Allume le chauffe-eau tous les jours entre 22h et 5h');
+  assert.equal(run("schedule('Allume la piscine','Chaque vendredi','22:00','','','4h')"),'Allume la piscine tous les vendredis à 22h pendant 4h');
+  assert.equal(run("schedule('Allume la piscine','Vendredi','08:00','')"),'Allume la piscine vendredi à 8h');
+  for(const m of ['Radio','Mixte']){
+    env.model=m;
+    run('save(s=>s.model=model);manualGuide();assistant();device()');
+    assert.equal(run("sections(site().model).some(row=>row[0]==='Fil pilote')"),m==='Mixte');
+    assert.equal(ids.form.querySelectorAll('option').some(o=>o.value.startsWith('Fil pilote')),m==='Mixte');
+    assert.equal(JSON.parse(stored).sites.at(-1).model,m);
+  }
+  run("macroEditor('Nuit','Ferme les volets')");
+  assert.equal(ids.form.querySelectorAll('textarea')[0].value,'Nuit=Ferme les volets');
+  run("removeRemote('programme')");inputs()[0].value='4';inputs()[0].oninput();
+  assert.equal(ids.form.querySelectorAll('textarea')[0].value,'Efface le programme 4');
   console.log(userAgent,'OK');
 }
 async function worker(){

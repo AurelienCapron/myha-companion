@@ -1,10 +1,11 @@
 // Incrémenter la version à chaque publication. Isoler les dépôts du même domaine.
 const prefix = 'myha:' + self.registration.scope + ':';
-const cacheName = prefix + 'v2.4.0';
+const cacheName = prefix + 'v2.5.0';
 const files = [
   "./",
   "index.html",
   "app.js",
+  "notices.js",
   "style.css",
   "manifest.json",
   "qr.js",
