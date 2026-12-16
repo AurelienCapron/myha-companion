@@ -1,202 +1,551 @@
 'use strict';
+// Une configuration locale par navigateur. La V1 reste intacte pour un retour arrière.
+const key = 'domethic.myha.v2';
 const $ = id => document.getElementById(id);
-const key = 'domethic.myha.v1';
+const form = $('form'), modal = $('modal'), screenArea = $('screen');
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-// Exemples à adapter à la configuration de la centrale.
-const presets = {
-  'Alarme intrusion': [['Activer','Active l’alarme'],['Désactiver','Désactive l’alarme']],
-  'Chauffage · fil pilote (Mixte / Pro)': [
-    ['Confort','Mets le chauffage en mode confort'],['Éco','Mets le chauffage en mode éco'],
-    ['Hors gel','Mets le chauffage en mode hors gel'],['Arrêt','Éteins le chauffage']],
-  'Volets': [['Ouvrir','Ouvre les volets'],['Fermer','Ferme les volets']],
-  'Portail': [['Ouvrir','Ouvre le portail']],
-  'Éclairage': [['Allumer','Allume la lampe'],['Éteindre','Éteins la lampe']],
-  'Maintien à domicile · scénario personnel': [['Surveillance','Active la surveillance']],
-  'Résidence secondaire · scénarios': [['Départ','Je pars'],['Retour','Je rentre']],
-  'Camping-car / bateau': [['Allumer','Allume la pompe'],['Éteindre','Éteins la pompe']]
+const colors = {Menthe:'#cbf3e7',Ciel:'#d1eaff',Sable:'#ffedc8',Rose:'#ffd9df',Lilas:'#e7deff'};
+const types = {
+  'Volet':['🪟','Ouvrir|Ouvre','Fermer|Ferme'],
+  'Éclairage':['💡','Allumer|Allume','Éteindre|Éteins'],
+  'Prise':['🔌','Allumer|Allume','Éteindre|Éteins'],
+  'Portail':['🚪','Ouvrir|Ouvre'],
+  'Fil pilote · Mixte / Pro':['🌡️','Confort|Mets @ en mode confort','Éco|Mets @ en mode éco','Hors gel|Mets @ en mode hors gel','Arrêt|Coupe'],
+  'Alarme':['🛡️','Activer|Active','Désactiver|Désactive'],
+  'Pompe':['💧','Démarrer|Allume','Arrêter|Éteins'],
+  'Sonde':['🌡️','Température|Température @'],
+  'Personnalisé':['🏠']
 };
-for (const name of Object.keys(presets)) $('preset').add(new Option(name,name));
-
-const validPhone = value => /^\+?[0-9]{8,15}$/.test(value);
-const clean = (s,max) => typeof s === 'string' && s.trim() && s.length <= max && !/[\x00-\x1f]/.test(s);
-
-// Reconstruire les données importées sans reprendre de propriétés inattendues.
-function validate(data) {
-  if (data.version !== 1 || typeof data.phone !== 'string' ||
-      (data.phone && !validPhone(data.phone)) || !Array.isArray(data.devices) ||
-      data.devices.length > 200) throw Error('Format ou numéro invalide.');
-  const devices = data.devices.map(({name,actions}) => {
-    if (!clean(name,50) || !Array.isArray(actions) || !actions.length || actions.length > 12)
-      throw Error('Équipement invalide.');
-    return {name, actions: actions.map(([label,sms]) => {
-      if (!clean(label,25) || !clean(sms,320)) throw Error('Commande invalide.');
-      return [label,sms];
-    })};
+const icons = [...new Set([...Object.values(types).map(t=>t[0]),'🛥️','🚐','🔔','🌿','❤️','☀️','🌙','⭐'])];
+const blank = () => ({name:'Ma maison',phone:'',mask:true,devices:[],scenes:[],plans:[],people:[],history:[]});
+const initial = () => ({version:2,active:0,sites:[blank()]});
+const phoneOK = n => typeof n==='string' && /^\+?\d{8,15}$/.test(n);
+const normalize = n => n.replace(/[\s().-]/g,'');
+function check(ok){if(!ok) throw Error('Format ou valeur invalide. Vérifiez les champs et la taille de la sauvegarde.')}
+function str(s,max=320,optional=false){
+  check(typeof s==='string' && (optional || s.trim()) && s.length<=max && !/[\x00-\x1f]/.test(s));
+  encodeURIComponent(s);
+  return s.trim();
+}
+function list(items,max,fn){
+  check(Array.isArray(items) && items.length<=max);
+  return items.map(fn);
+}
+// Reconstruire uniquement les champs connus avant tout import.
+function parse(data){
+  if(data.version===1){
+    const old=data;
+    data=initial();
+    Object.assign(data.sites[0],{phone:old.phone,devices:old.devices});
+  }
+  check(data.version===2 && Number.isInteger(data.active) && data.active>=0 && data.active<data.sites.length);
+  const sites=list(data.sites,40,s=>{
+    check(typeof s.phone==='string' && (!s.phone || phoneOK(s.phone)));
+    return {
+      name:str(s.name,50),phone:s.phone,mask:s.mask!==false,
+      devices:list(s.devices,200,d=>{
+        check(d.actions.length>0);
+        return {name:str(d.name,50),room:str(d.room??'',40,true),fav:!!d.fav,
+          type:Object.hasOwn(types,d.type)?d.type:'Personnalisé',
+          icon:icons.includes(d.icon)?d.icon:'🏠',color:Object.hasOwn(colors,d.color)?d.color:'Menthe',
+          actions:list(d.actions,12,a=>{check(Array.isArray(a));return [str(a[0],25),str(a[1])]})};
+      }),
+      scenes:list(s.scenes,200,x=>({name:str(x.name,50),sms:str(x.sms)})),
+      plans:list(s.plans,200,x=>({name:str(x.name,50),sms:str(x.sms),base:str(x.base),day:str(x.day,30),time:str(x.time,5),date:str(x.date,10,true)})),
+      people:list(s.people,100,x=>{check(phoneOK(x.phone));return {name:str(x.name,24),phone:x.phone}}),
+      history:list(s.history,50,x=>({sms:str(x.sms),at:str(x.at,40)}))
+    };
   });
-  return {version:1,phone:data.phone,devices};
+  return {version:2,active:data.active,sites};
 }
-let state = {version:1,phone:'',devices:[]};
-let readError = false;
-try {
-  const raw = localStorage.getItem(key);
-  if (raw !== null) state = validate(JSON.parse(raw));
-} catch {
-  readError = true;
-  alert('Lecture des données impossible. Vérifiez le stockage ou restaurez une sauvegarde.');
-}
-function commit(candidate) {
-  try {
-    const next = validate(candidate);
-    if (readError && !confirm('Remplacer les données locales illisibles ?')) return;
+let state=initial(), locked=false, page=0, filter='', query='';
+const site=()=>state.sites[state.active];
+try{
+  const raw=localStorage.getItem(key)??localStorage.getItem('domethic.myha.v1');
+  if(raw!==null) state=parse(JSON.parse(raw));
+}catch{locked=true;alert('Lecture impossible. Restaurez une sauvegarde dans Réglages.')}
+function save(change,refresh=true){
+  try{
+    if(locked && !confirm('Remplacer les données illisibles ?')) return;
+    const draft=structuredClone(state);
+    change(draft.sites[draft.active],draft);
+    const next=parse(draft);
     localStorage.setItem(key,JSON.stringify(next));
-    readError = false;
-    state = next;
-    render();
-    document.querySelector('dialog[open]')?.close();
-  } catch (e) { alert('Enregistrement impossible. ' + e.message); }
+    state=next;
+    locked=false;
+    if(refresh){modal.close();render()}
+    return true;
+  }catch(e){alert('Enregistrement impossible. '+e.message);return false}
 }
-
-function element(tag,text) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  return node;
+// Interface sans injection de HTML à partir des données utilisateur.
+function el(tag,text='',cls=''){
+  const item=document.createElement(tag);
+  item.className=cls;
+  if(text) item.textContent=text;
+  return item;
 }
-function render() {
-  $('number').textContent = state.phone || 'Configurer Myha';
-  $('settings').textContent = state.phone ? 'Modifier le numéro' : 'Ajouter le numéro';
-  const cards = $('cards');
-  cards.replaceChildren();
-  if (!state.devices.length) {
-    const empty = element('div','');
-    empty.className = 'empty';
-    const start = element('button','Créer ma première fiche');
-    start.onclick = () => edit();
-    empty.append(element('h3','Que voulez-vous piloter ?'),
-      element('p','Ajoutez votre alarme, vos volets ou votre chauffage pour retrouver ici vos commandes SMS.'),start);
-    cards.append(empty);
+function box(cls,...nodes){const b=el('div','',cls);b.append(...nodes);return b}
+function btn(text,fn,cls='',title=''){
+  const b=el('button',text,cls);
+  b.type='button'; b.onclick=fn;
+  if(title){b.title=title;b.setAttribute('aria-label',title)}
+  return b;
+}
+function field(name,value='',max=50,parent=form,type='text'){
+  const label=el('label',name);
+  const input=el(type==='textarea'?'textarea':'input');
+  if(type!=='textarea') input.type=type;
+  if(type==='checkbox')input.checked=!!value;
+  else{input.value=value;input.maxLength=max}
+  label.append(input);parent.append(label);
+  return input;
+}
+function select(name,values,value,parent=form){
+  const label=el('label',name), input=el('select');
+  for(const v of values) input.add(new Option(v,v));
+  if(values.includes(value)) input.value=value;
+  label.append(input);parent.append(label);
+  return input;
+}
+function openForm(title){
+  $('heading').textContent=title;
+  form.replaceChildren();
+  form.onsubmit=e=>e.preventDefault();
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+function submit(fn,text='Enregistrer'){
+  const b=el('button',text,'primary');
+  b.type='submit';form.append(b);
+  form.onsubmit=e=>{e.preventDefault();fn()};
+}
+function erase(group,i){
+  if(i<0)return;
+  form.append(btn('Supprimer de l’application',()=>{
+    if(confirm('Supprimer localement ? Aucun changement ne sera envoyé à Myha.'))
+      save(s=>s[group].splice(i,1));
+  },'danger'));
+}
+function go(n){page=n;query=filter='';render();window.scrollTo(0,0)}
+function masked(s){return s.mask && s.phone ? '•• •• •• '+s.phone.slice(-4):s.phone}
+function configure(add=false){
+  const item=add?blank():site();
+  openForm(add?'Ajouter une centrale':'Ma centrale');
+  const name=field('Nom de l’installation',add?'':item.name);
+  const num=field('Numéro de la carte SIM Myha',item.phone,30,form,'tel');
+  const mask=field(' Masquer le numéro sur l’accueil',item.mask,0,form,'checkbox');
+  name.required=num.required=true;
+  submit(()=>{
+    const phone=normalize(num.value);
+    if(!phoneOK(phone))return alert('Numéro invalide. Saisissez 8 à 15 chiffres avec un + éventuel.');
+    filter=query='';
+    save((s,d)=>{
+      if(add){s=blank();d.active=d.sites.push(s)-1}
+      Object.assign(s,{name:name.value,phone,mask:mask.checked});
+    });
+  });
+  if(!add && state.sites.length>1)form.append(btn('Supprimer cette installation',()=>{
+    if(confirm('Supprimer cette centrale et toutes ses fiches locales ?'))save((s,d)=>{d.sites.splice(d.active,1);d.active=0});
+  },'danger'));
+}
+// L’historique trace uniquement l’ouverture demandée, sans présumer de l’envoi.
+function smsLink(label,text,cls='',sensitive=false){
+  const a=el('a',label,cls);
+  const update=()=>{
+    a.title=text;
+    a.href=site().phone?'sms:'+site().phone+(ios?'&body=':'?body=')+encodeURIComponent(text):'#';
+  };
+  update();
+  a.onclick=e=>{
+    if(!site().phone){e.preventDefault();if(!modal.open){configure();return}alert('Configurez le numéro de cette centrale avant de préparer le SMS.');return}
+    if(!text.trim() || text.length>320 || /[\r\n]/.test(text)){e.preventDefault();alert('Vérifiez le SMS. Une ligne de 1 à 320 caractères.');return}
+    if(new TextEncoder().encode(text).length>=280){e.preventDefault();alert('Commande trop longue pour la mémoire du message V900. Raccourcissez le texte.');return}
+    if(!sensitive)save(s=>{s.history.unshift({sms:text,at:new Date().toISOString()});s.history.length=Math.min(50,s.history.length)},false);
+  };
+  a.setSMS=value=>{text=value;update()};
+  return a;
+}
+function preview(initialText='',sensitive=false){
+  const sms=field('SMS à vérifier et à adapter',initialText,320,form,'textarea');
+  sms.rows=3;
+  const count=el('p'),link=smsLink('Préparer le SMS',initialText,'primary',sensitive);
+  function refresh(){
+    const n=sms.value.length;
+    const bytes=new TextEncoder().encode(sms.value).length;
+    count.textContent=n+' caractères · '+bytes+' octets UTF-8 · '+(bytes>=280?'Raccourcissez la commande.':n>155?'Texte long, vérifiez la limite de votre centrale.':'Vérifiez les libellés de votre centrale.');
+    link.setSMS(sms.value);
+    link.hidden=!sms.value.trim()||n>320||bytes>=280;
   }
-  state.devices.forEach(({name,actions},index) => {
-    const card = element('article','');
-    const heading = element('div','');
-    heading.className = 'row';
-    const modify = element('button','Modifier');
-    modify.onclick = () => edit(index);
-    heading.append(element('h3',name),modify);
-    const buttons = element('div','');
-    buttons.className = 'actions';
-    for (const [label,sms] of actions) {
-      // Un lien natif garde le geste utilisateur, y compris en mode autonome.
-      const link = element(state.phone ? 'a' : 'button',label);
-      if (state.phone) link.href = 'sms:' + state.phone + (ios ? '&body=' : '?body=') + encodeURIComponent(sms);
-      else link.onclick = configure;
-      link.title = sms;
-      link.setAttribute('aria-label',name + ' · ' + label + ' · SMS : ' + sms);
-      buttons.append(link);
-    }
-    card.append(heading,buttons);
-    cards.append(card);
+  form.append(count,link,btn('Copier le texte',async()=>{
+    try{await navigator.clipboard.writeText(sms.value);count.textContent='Texte copié.'}
+    catch{sms.select();count.textContent='Sélectionnez Copier.'}
+  }));
+  sms.oninput=refresh;
+  sms.set=value=>{sms.value=value;refresh()};
+  refresh();return sms;
+}
+function draft(title,text,sensitive=false){openForm(title);preview(text,sensitive)}
+function generated(type,name){
+  return types[type].slice(1).map(pair=>{
+    const [label,pattern]=pair.split('|');
+    return [label,pattern.includes('@')?pattern.replace('@',()=>name):pattern+' '+name];
   });
 }
-function configure() {
-  $('phone').value = state.phone;
-  $('sim').showModal();
-}
-$('settings').onclick = configure;
-$('phoneForm').onsubmit = event => {
-  event.preventDefault();
-  const phone = $('phone').value.replace(/[\s().-]/g,'');
-  if (!validPhone(phone)) return alert('Saisissez 8 à 15 chiffres, précédés éventuellement de +.');
-  commit({...state,phone});
-};
-$('guide').onclick = () => $('help').showModal();
-$('backup').onclick = () => $('save').showModal();
-document.querySelectorAll('.close').forEach(button => button.onclick = () => button.closest('dialog').close());
-
-let current;
-function appendAction(label='',sms='') {
-  const fields = $('fields');
-  if (fields.childElementCount >= 12) return alert('Maximum de 12 commandes par fiche.');
-  const group = element('fieldset','');
-  for (const [caption,value,max] of [['Nom du bouton',label,25],['Texte exact du SMS',sms,320]]) {
-    const wrapper = element('label',caption);
-    const input = document.createElement('input');
-    input.required = true;
-    input.maxLength = max;
-    input.value = value;
-    wrapper.append(input);
-    group.append(wrapper);
+function device(i=-1,duplicate=false){
+  const d=site().devices[i];
+  if(duplicate)i=-1;
+  openForm(i<0?'Nouvel équipement':'Modifier l’équipement');
+  const type=select('Type',Object.keys(types),d?.type);
+  const name=field('Nom exact dans Myha',d?.name);
+  name.placeholder='Volets du salon';name.required=true;
+  const room=field('Pièce ou zone',d?.room,40);
+  const icon=select('Icône',icons,d?.icon??types[type.value][0]);
+  const color=select('Couleur',Object.keys(colors),d?.color);
+  const fav=field(' Ajouter aux favoris',d?.fav,0,form,'checkbox');
+  const advanced=el('details'),fields=el('div');
+  advanced.append(el('summary','Commandes et SMS personnalisés'),fields);
+  form.append(advanced);
+  let custom=!!d;
+  function action(label='',sms=''){
+    if(fields.childElementCount>=12)return alert('12 commandes maximum.');
+    const group=el('fieldset');
+    field('Bouton',label,25,group).required=true;
+    field('Texte du SMS',sms,320,group).required=true;
+    group.append(btn('Retirer',()=>{if(fields.childElementCount>1){custom=true;group.remove()}},'danger'));
+    fields.append(group);
   }
-  const drop = element('button','Retirer cette commande');
-  drop.type = 'button';
-  drop.onclick = () => {
-    if (fields.childElementCount === 1) return alert('Gardez au moins une commande.');
-    group.remove();
+  function fill(actions){
+    fields.replaceChildren();
+    if(!actions.length){action();advanced.open=true}
+    else for(const pair of actions)action(...pair);
+  }
+  function regenerate(){custom=false;fill(generated(type.value,name.value.trim()))}
+  fields.oninput=()=>custom=true;
+  name.oninput=()=>{if(!custom)regenerate();else advanced.open=true};
+  type.onchange=()=>{
+    icon.value=types[type.value][0];
+    if(!custom||confirm('Remplacer les commandes par le modèle ?'))regenerate();
+    advanced.open=true;
   };
-  group.append(drop);
-  fields.append(group);
+  advanced.append(btn('+ Commande',()=>{custom=true;action()}),btn('Régénérer',()=>{if(confirm('Remplacer les textes par le modèle ?'))regenerate()}));
+  if(d){
+    fill(d.actions);advanced.open=true;
+    custom=JSON.stringify(d.actions)!==JSON.stringify(generated(d.type,d.name));
+  }else regenerate();
+  form.append(el('p','Les textes personnalisés et les scénarios déjà enregistrés restent indépendants du nom. Vérifiez-les après un changement.'));
+  submit(()=>{
+    const actions=Array.from(fields.children,g=>Array.from(g.querySelectorAll('input'),x=>x.value.trim()));
+    filter=query='';
+    save(s=>{s.devices[i<0?s.devices.length:i]={name:name.value,room:room.value,type:type.value,icon:icon.value,color:color.value,fav:fav.checked,actions}});
+  });
+  erase('devices',i);
 }
-function edit(index=-1) {
-  current = index;
-  const item = state.devices[index];
-  $('title').textContent = item ? 'Modifier la fiche' : 'Nouvelle fiche';
-  $('remove').hidden = !item;
-  $('device').value = item?.name || '';
-  $('preset').value = '';
-  $('fields').replaceChildren();
-  for (const pair of item?.actions || [['','']]) appendAction(...pair);
-  $('editor').showModal();
-  $('editor').scrollTop = 0;
+function move(from,to){
+  if(to<0||to>=site().devices.length||from===to)return;
+  save(s=>s.devices.splice(to,0,s.devices.splice(from,1)[0]));
 }
-$('add').onclick = () => edit();
-$('more').onclick = () => appendAction();
-$('preset').onchange = event => {
-  const model = event.target.value;
-  if (!model) return;
-  if ([...$('fields').querySelectorAll('input')].some(i => i.value) &&
-      !confirm('Remplacer les commandes de cette fiche par le modèle ?')) {
-    event.target.value = '';
-    return;
+function menu(i){
+  openForm(site().devices[i].name);
+  form.append(box('tools',btn('Modifier',()=>device(i)),btn('Dupliquer',()=>device(i,true)),
+    btn('↑ Monter',()=>move(i,i-1)),btn('↓ Descendre',()=>move(i,i+1))));
+  erase('devices',i);
+}
+function home(){
+  const devices=site().devices;
+  const filters=el('div','','filters'),grid=el('div','','grid');
+  const search=el('input');search.type='search';search.placeholder='Rechercher un équipement';search.value=query;
+  search.setAttribute('aria-label',search.placeholder);
+  const rooms=[...new Set(devices.map(x=>x.room).filter(Boolean))];
+  if(filter && filter!=='*' && !rooms.includes(filter))filter='';
+  screenArea.append(box('row',el('h2','Mes équipements'),btn('+ Ajouter',()=>device(),'primary')));
+  if(devices.length)screenArea.append(search,filters);
+  screenArea.append(grid);
+  function draw(){
+    filters.replaceChildren();grid.replaceChildren();
+    for(const f of ['','*',...rooms])filters.append(btn(f==='*'?'★ Favoris':f||'Tous',()=>{filter=f;draw()},filter===f?'selected':''));
+    devices.forEach((d,i)=>{
+      if(filter==='*'?!d.fav:filter && d.room!==filter)return;
+      if(!(d.name+' '+d.room).toLowerCase().includes(query.toLowerCase()))return;
+      const card=el('article'),badge=el('span',d.icon,'badge');
+      badge.style.background=colors[d.color];
+      card.draggable=true;
+      card.ondragstart=e=>e.dataTransfer.setData('application/x-myha',String(i));
+      card.ondragover=e=>e.preventDefault();
+      card.ondrop=e=>{
+        e.preventDefault();
+        const from=e.dataTransfer.getData('application/x-myha');
+        if(/^\d+$/.test(from))move(Number(from),i);
+      };
+      card.append(box('row',badge,box('',el('h3',d.name),el('p',d.room||d.type)),
+        btn(d.fav?'★':'☆',()=>save(s=>s.devices[i].fav=!d.fav),'plain','Favori · '+d.name),
+        btn('•••',()=>menu(i),'plain','Options · '+d.name)),
+        box('tools',...d.actions.map(([label,text])=>smsLink(label,text))));
+      grid.append(card);
+    });
+    if(!grid.childElementCount)grid.append(box('empty',el('h3',devices.length?'Aucun résultat':'Que voulez-vous piloter ?'),
+      el('p',devices.length?'Changez de filtre ou de recherche.':'Commencez par vos volets, votre chauffage ou une commande personnelle.'),
+      devices.length?btn('Tout afficher',()=>go(0)):btn('Créer ma première fiche',()=>device())));
   }
-  $('fields').replaceChildren();
-  presets[model].forEach(pair => appendAction(...pair));
-};
-$('deviceForm').onsubmit = event => {
-  event.preventDefault();
-  const devices = [...state.devices];
-  const actions = [...$('fields').children].map(group =>
-    [...group.querySelectorAll('input')].map(input => input.value.trim()));
-  if (current < 0 && devices.length >= 200) return alert('Maximum de 200 fiches.');
-  devices[current < 0 ? devices.length : current] = {name:$('device').value.trim(),actions};
-  commit({...state,devices});
-};
-$('remove').onclick = () => {
-  if (confirm('Supprimer la fiche « ' + state.devices[current].name + ' » ?'))
-    commit({...state,devices:state.devices.filter((_,i) => i !== current)});
-};
-
-// Sauvegarde locale sans transfert réseau.
-$('download').onclick = () => {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));
-  link.download = 'myha-' + new Date().toISOString().slice(0,10) + '.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href),60000);
-};
-$('upload').onchange = async event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  try {
-    if (file.size > 6000000) throw Error();
-    const next = validate(JSON.parse(await file.text()));
-    if (confirm('Remplacer les données locales par cette sauvegarde ?\n' +
-        (next.phone || 'Sans numéro') + ' · ' + next.devices.length + ' fiche(s)\nVérifiez les SMS avant envoi.')) commit(next);
-  } catch { alert('Sauvegarde Myha invalide. Aucune modification.'); }
-};
-render();
-
+  search.oninput=()=>{query=search.value;draw()};draw();
+}
+// Les modèles composent du texte. Myha reste responsable de la programmation.
+const scenarios=['Je pars','Je rentre','Bonne nuit','Bonjour','Vacances','Hors gel','Noël','Soirée cinéma'];
+const days=['Tous les jours','Aujourd’hui','Demain','Chaque lundi','Chaque mardi','Chaque mercredi','Chaque jeudi','Chaque vendredi','Chaque samedi','Chaque dimanche','Date précise'];
+function picker(){
+  const commands=site().devices.flatMap(d=>d.actions.map(([label,sms])=>[d.name+' · '+label,sms]));
+  const input=select('Commande de départ',['Saisie libre',...commands.map(c=>c[0])]);
+  input.command=()=>commands[input.selectedIndex-1]?.[1]||'';
+  return input;
+}
+function assistant(){
+  openForm('Assistant SMS');
+  const pick=picker();
+  const catalog=['Commande libre','Liste des programmes','Liste des abonnés','Allume la lumière','Coupe le chauffage','Ouvre les volets','Ferme les volets','Mets le chauffage en mode éco','Active alarme','Désactive alarme','Température salon'];
+  const model=select('Exemples Myha à adapter',catalog);
+  const base=field('Action ou commande libre','',320);
+  model.onchange=()=>{base.value=model.selectedIndex?model.value:'';update()};
+  base.placeholder='Allume la lumière';
+  const duration=field('Durée facultative','',4,form,'number');
+  duration.min=1;duration.max=1440;
+  const unit=select('Unité',['minutes','secondes','heures']);
+  const sms=preview();
+  function update(){sms.set(base.value+(duration.value?' pendant '+duration.value+' '+unit.value:''))}
+  pick.onchange=()=>{base.value=pick.command();update()};
+  base.oninput=duration.oninput=unit.onchange=update;
+}
+function scene(i=-1){
+  const item=site().scenes[i];
+  openForm('Scénario');
+  const name=field('Nom du scénario',item?.name);name.required=true;
+  const preset=select('Raccourci déjà programmé',['Personnalisé',...scenarios]);
+  const pick=picker();
+  const add=btn('Ajouter cette action',()=>{
+    if(!pick.command())return alert('Sélectionnez une commande de votre installation.');
+    sms.set([sms.value.trim(),pick.command()].filter(Boolean).join(', '));
+  });
+  form.append(add,el('p','Utilisez un raccourci connu de Myha ou assemblez plusieurs actions. Enregistrer crée uniquement une fiche locale.'));
+  const sms=preview(item?.sms);
+  preset.onchange=()=>{if(preset.selectedIndex){name.value=preset.value;sms.set(preset.value)}};
+  submit(()=>save(s=>s.scenes[i<0?s.scenes.length:i]={name:name.value,sms:sms.value}),'Enregistrer le scénario');
+  erase('scenes',i);
+}
+function schedule(base,day,time,date){
+  if(!base.trim()||!time)return '';
+  const [h,m]=time.split(':');
+  const months=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  const [,month,number]=date.split('-');
+  const when=day==='Date précise'?(date?'le '+Number(number)+' '+months[Number(month)-1]:''):day.toLowerCase();
+  return when?base.trim()+' '+when+' à '+Number(h)+'h'+(m==='00'?'':m):'';
+}
+function plan(i=-1){
+  const item=site().plans[i];
+  openForm('Automatisation');
+  const name=field('Nom',item?.name);name.required=true;
+  const pick=picker(),base=field('Commande',item?.base,320);base.required=true;
+  base.placeholder='Ouvre les volets du salon';
+  const day=select('Répétition ou échéance',days,item?.day);
+  const date=field('Date · jour et mois uniquement',item?.date,10,form,'date');
+  const time=field('Heure locale de Myha',item?.time||'08:00',5,form,'time');time.required=true;
+  form.append(el('p','Enregistrer garde le modèle ici. Envoyez le SMS pour programmer Myha et vérifiez sa réponse. Modifier ou supprimer la fiche ne retire aucun horaire de la centrale.'));
+  const sms=preview(item?.sms);
+  function update(){
+    date.parentElement.hidden=day.value!=='Date précise';
+    date.required=!date.parentElement.hidden;
+    sms.set(schedule(base.value,day.value,time.value,date.value));
+  }
+  pick.onchange=()=>{base.value=pick.command();update()};
+  base.oninput=day.onchange=date.oninput=time.oninput=update;
+  update();if(item)sms.set(item.sms);
+  submit(()=>save(s=>s.plans[i<0?s.plans.length:i]={name:name.value,base:base.value,day:day.value,time:time.value,date:date.value,sms:sms.value}),'Enregistrer le modèle');
+  erase('plans',i);
+}
+function collection(planning){
+  const items=planning?site().plans:site().scenes, edit=planning?plan:scene;
+  screenArea.append(box('row',el('h2',planning?'Automatisations':'Mes scénarios'),btn('+ Créer',()=>edit(),'primary')));
+  if(planning)screenArea.append(el('p','Modèles locaux. Consultez les programmes de Myha avant de renvoyer un ordre.'),
+    btn('Demander les programmes',()=>draft('Programmes','Liste des programmes')));
+  const grid=el('div','','grid');
+  if(!items.length)grid.append(box('empty',el('h3',planning?'À quelle heure ?':'Plusieurs actions en un geste'),
+    el('p',planning?'Programmez par exemple l’ouverture des volets à 8 h.':'Choisissez un raccourci existant ou composez un SMS.'),
+    btn('Commencer',()=>edit())));
+  items.forEach((item,i)=>{
+    const card=el('article');
+    card.append(box('row',el('h3',item.name),btn('Modifier',()=>edit(i),'plain')),el('p',item.sms),
+      smsLink(planning?'Programmer par SMS':'Préparer le SMS',item.sms,'wide'));
+    grid.append(card);
+  });
+  screenArea.append(grid);
+}
+function person(i=-1){
+  openForm('Contact de confiance');
+  const x=site().people[i];
+  const name=field('Prénom ou nom court',x?.name,24);
+  const phone=field('Téléphone',x?.phone,30,form,'tel');
+  form.append(el('p','Le carnet reste local. Une modification du carnet ne change pas les autorisations dans Myha.'));
+  function entry(){
+    const n=normalize(phone.value),label=name.value.trim();
+    if(!phoneOK(n)||!/^([+]|0)/.test(n)||!label||new TextEncoder().encode(label).length>27||/[,;\d]/.test(label)){
+      alert('Indiquez un prénom court et un numéro commençant par 0 ou +.');return;
+    }
+    return {name:label,phone:n};
+  }
+  submit(()=>{const v=entry();if(v && save(s=>s.people[i<0?s.people.length:i]=v))contacts()},'Enregistrer dans le carnet');
+  form.append(box('tools',btn('Ajouter sur Myha',()=>{
+    const v=entry();if(v)draft('Ajouter un abonné','Ajoute '+v.phone+' pour '+v.name,true);
+  }),btn('Retirer de Myha',()=>{
+    const v=entry();if(v)draft('Retirer un abonné','Supprime '+v.phone,true);
+  },'danger')));
+  erase('people',i);
+}
+function notifications(){
+  openForm('Notifications par équipement');
+  const devices=site().devices;
+  if(!devices.length){form.append(el('p','Créez une fiche depuis l’accueil pour choisir un équipement.'));return}
+  const choice=select('Équipement',devices.map(d=>d.name));
+  const event=select('Événement',['allume','éteint','ouvre','ferme']);
+  const mode=select('Sur mon téléphone',['Recevoir les notifications','Arrêter les notifications']);
+  const sms=preview('',true);
+  function update(){
+    const prefix=mode.selectedIndex?'Ne me préviens plus':'Préviens-moi';
+    sms.set(prefix+' quand on '+event.value+' '+choice.value);
+  }
+  choice.onchange=event.onchange=mode.onchange=update;
+  update();
+}
+function contacts(){
+  openForm('Abonnés et alertes');
+  form.append(btn('Demander la liste des abonnés',()=>draft('Abonnés','Liste des abonnés',true)),
+    el('h3','Mes alertes'),el('p','Ces commandes concernent uniquement le téléphone expéditeur.'),
+    box('tools',btn('Activer',()=>draft('Mes alertes','Préviens moi des alertes',true)),
+      btn('Désactiver',()=>draft('Mes alertes','Ne me préviens plus des alertes',true))),
+    btn('Notifications par équipement',notifications,'wide'),el('h2','Carnet local'),btn('+ Contact',()=>person()));
+  site().people.forEach((x,i)=>form.append(btn(x.name+' · '+masked({...x,mask:site().mask}),()=>person(i),'wide')));
+}
+function historyView(){
+  openForm('SMS préparés');
+  form.append(el('p','50 derniers brouillons locaux hors gestion des abonnés. Aucun suivi de l’envoi ou de la réponse.'));
+  if(site().history.length)form.append(btn('Effacer l’historique',()=>{if(confirm('Effacer les brouillons ?'))save(s=>s.history=[])},'danger'));
+  for(const x of site().history)form.append(el('p',new Date(x.at).toLocaleString('fr-FR')),btn(x.sms,()=>draft('Réutiliser',x.sms),'wide'));
+}
+function install(){
+  openForm('Installer Myha');
+  form.append(el('p','Attendez « Hors ligne disponible ». Ouvrez ensuite l’application une première fois depuis son icône avec Internet.'),
+    el('h3','iPhone · Safari'),el('p','Partager → Sur l’écran d’accueil → Ajouter.'),
+    el('h3','Android · Chrome'),el('p','Menu ⋮ → Ajouter à l’écran d’accueil → Installer.'),
+    el('p','Le réseau mobile reste nécessaire pour envoyer un SMS. Si le texte manque, copiez-le depuis l’assistant. Exportez régulièrement vos données, notamment avant une réinstallation.'));
+}
+// Le fragment reste dans le navigateur. Les partages ajoutent une centrale après validation.
+function offer(data,append=false){
+  const incoming=parse(data);
+  if(append){
+    check(incoming.sites.length===1);
+    const s=incoming.sites[0];
+    if(confirm('Ajouter « '+s.name+' » avec '+s.devices.length+' équipement(s) ? Vérifiez le numéro et les commandes avant utilisation.')){
+      query=filter='';
+      save((_,d)=>d.active=d.sites.push(s)-1);
+    }
+  }else if(confirm('Remplacer toutes les installations locales par les '+incoming.sites.length+' installation(s) du fichier ?')){
+    query=filter='';save((_,d)=>Object.assign(d,incoming));
+  }
+}
+function download(data,name){
+  const a=el('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function shareData(include){
+  const s={...site(),history:[],people:[]};
+  if(!include)s.phone='';
+  return {version:2,active:0,sites:[s],shared:true};
+}
+function share(){
+  openForm('Sauvegarde et partage');
+  form.append(el('p','La sauvegarde complète inclut les numéros, les brouillons et les commandes en clair. Conservez-la en lieu sûr.'),
+    btn('Exporter toutes les centrales',()=>download(state,'myha-sauvegarde'),'primary wide'));
+  const input=field('Importer un fichier JSON','',50,form,'file');input.accept='.json,application/json';
+  input.onchange=async()=>{
+    const file=input.files[0];input.value='';if(!file)return;
+    try{check(file.size<=24000000);const data=JSON.parse(await file.text());offer(data,data.shared===true)}
+    catch{alert('Fichier invalide ou trop volumineux.')}
+  };
+  form.append(el('h2','Partager cette centrale'),el('p','Carnet et historique exclus. Vérifiez les textes libres, qui peuvent contenir des données privées. Le QR contient un lien en clair. Scannez-le avec l’appareil photo ou collez-le dans Myha.'));
+  const include=field(' Inclure le numéro de la centrale',false,0,form,'checkbox');
+  const result=el('div');
+  include.onchange=()=>result.replaceChildren();
+  form.append(box('tools',btn('Fichier partagé',()=>download(shareData(include.checked),'myha-partage')),
+    btn('Créer le QR Code',()=>{
+      result.replaceChildren();
+      try{
+        const bytes=new TextEncoder().encode(JSON.stringify(shareData(include.checked)));
+        check(bytes.length<1200);
+        const url=location.href.split(/[?#]/)[0]+'#myha='+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+        check(url.length<=1600);
+        const qr=new QRCode(0,0);qr.addData(url);qr.make();
+        const canvas=el('canvas'),ctx=canvas.getContext('2d'),n=qr.getModuleCount();
+        canvas.width=canvas.height=(n+8)*6;
+        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='black';
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*6,(y+4)*6,6,6);
+        result.append(canvas,btn('Copier le lien',async()=>{try{await navigator.clipboard.writeText(url);alert('Lien copié.')}catch{prompt('Copiez ce lien',url)}}));
+        modal.scrollTop=modal.scrollHeight;
+      }catch{result.append(el('p','QR indisponible ou trop volumineux. Utilisez le fichier partagé.'))}
+    })),result);
+  const pasted=field('Ou coller un lien Myha','',2000);
+  form.append(btn('Importer le lien',()=>receive(pasted.value.split('#myha=')[1])));
+}
+function receive(code){
+  try{
+    check(code && code.length<=1800);
+    const raw=atob(code.replaceAll('-','+').replaceAll('_','/'));
+    const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+    check(data.shared===true);offer(data,true);
+  }catch{alert('Lien de partage invalide.')}
+}
+function readHash(){
+  if(!location.hash.startsWith('#myha='))return;
+  const code=location.hash.slice(6);
+  history.replaceState(null,'',location.pathname+location.search);
+  receive(code);
+}
+function settings(){
+  screenArea.append(el('h2','Réglages'),box('grid',
+    btn('Configurer cette centrale',()=>configure()),btn('+ Ajouter une centrale',()=>configure(true)),
+    btn('Abonnés et alertes',contacts),btn('Historique des SMS',historyView),
+    btn('Sauvegarde et partage',share),btn('Guide d’installation',install)),
+    el('p','Myha Companion · 2.4.0 · Données locales uniquement'));
+}
+const paths=[
+  'M3 11 12 3 21 11V21H15V14H9V21H3Z',
+  'M5 3 21 12 5 21Z',
+  'M12 3A9 9 0 1 1 11.99 3M12 7V12L16 14',
+  'M3 7H8M12 7H21M3 17H13M17 17H21M8 4V10H12V4ZM13 14V20H17V14Z'
+];
+function symbol(i){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  for(const [k,v] of Object.entries({width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.9,'stroke-linejoin':'round','stroke-linecap':'round','aria-hidden':true}))svg.setAttribute(k,v);
+  path.setAttribute('d',paths[i]);svg.append(path);return svg;
+}
+function render(){
+  const sites=$('sites');
+  sites.replaceChildren(...state.sites.map((s,i)=>new Option(s.name,String(i))));
+  sites.value=String(state.active);
+  $('number').textContent=masked(site())||'Configurer le numéro →';
+  screenArea.replaceChildren();
+  [home,()=>collection(false),()=>collection(true),settings][page]();
+  document.querySelector('nav').replaceChildren(...['Accueil','Scénarios','Automatisations','Réglages'].map((name,i)=>{
+    const b=btn(name,()=>go(i));b.prepend(symbol(i));if(page===i)b.setAttribute('aria-current','page');return b;
+  }));
+}
+$('editSite').append(symbol(3));
+$('editSite').onclick=()=>configure();
+$('number').onclick=()=>configure();
+$('sites').onchange=e=>{query=filter='';save((_,d)=>d.active=Number(e.target.value))};
+$('close').onclick=()=>modal.close();
+$('helper').onclick=assistant;
+$('install').onclick=install;
+$('install').hidden=!!navigator.standalone;
+window.addEventListener('hashchange',readHash);
+render();readHash();
 async function prepareOffline() {
   try {
     await navigator.serviceWorker.register('./sw.js');

@@ -1,27 +1,34 @@
-# Myha Companion V1
+# Myha Companion 2.4.0
 
-Application statique en français, sans compilation ni dépendance distante.
+PWA statique en français pour une ou plusieurs centrales Myha. HTML, CSS, JS natif et générateur QR embarqué. Aucun service applicatif, outil de compilation ou appel à un CDN. Les SMS sont préparés sur le téléphone. La messagerie demande la confirmation de l’utilisateur.
 
-## Publication
+## Mettre à jour la V1
 
-1. Décompresser et déposer le contenu de myha-companion à la racine du dépôt GitHub. index.html doit être à la racine.
-2. Dans Settings → Pages, sélectionner Deploy from a branch, main, / (root), puis Save.
-3. Ouvrir l’URL HTTPS de Pages avec sa barre finale. Suivre le guide Installer avant de saisir les données.
+1. Exporter une sauvegarde V1 depuis chaque navigateur ou application installée.
+2. Copier le contenu du dossier décompressé dans le dépôt existant, au niveau de index.html. Garder le dossier .git. Ne jamais déposer une sauvegarde personnelle ou un firmware dans le dépôt.
+3. Publier sur la branche main. GitHub Pages reste configuré sur main et / (root).
+4. Une fois le déploiement terminé, ouvrir l’adresse habituelle en ligne. Laisser le nouveau service worker s’installer, fermer toutes les fenêtres et l’application, puis rouvrir en ligne. Vérifier la version dans Réglages avant de tester sans Internet. Ne pas effacer les données du site.
+5. Les données V1 sont lues si la clé domethic.myha.v2 est absente. La première modification enregistre le nouveau format. L’ancienne clé domethic.myha.v1 est conservée. Le fichier JSON V1 peut aussi être restauré. L’import complet remplace toutes les centrales après confirmation.
 
-Pour tester localement, lancer python3 -m http.server 8000 depuis ce dossier puis ouvrir http://localhost:8000/ sur le même ordinateur. Le double-clic sur index.html ne permet pas le fonctionnement du service worker.
+Pour un test local, lancer python3 -m http.server 8000 dans le dépôt puis ouvrir http://localhost:8000/. Le service worker nécessite HTTPS ou localhost. Pour chaque évolution, modifier le numéro de cache dans sw.js et la version affichée dans app.js. Conserver les chemins relatifs.
 
-## Utilisation
+## Prise en main
 
-Une centrale par stockage de navigateur. Créer une fiche par équipement ou zone et adapter le texte de chaque bouton. Les modèles sont des exemples. Vérifier les libellés, les scénarios, la version de Myha et la compatibilité du fil pilote. Une fiche ne programme pas la centrale. La messagerie demande une confirmation. Les réponses arrivent par SMS. L’application ne lit ni les messages ni les alertes et ne confirme aucun état.
+- Sur iPhone, utiliser Safari puis Partager → Sur l’écran d’accueil. Sur Android, utiliser le menu de Chrome puis Installer. Ouvrir une première fois depuis l’icône en ligne avant la configuration.
+- Dans la bannière, toucher les réglages pour saisir le numéro de la SIM. Ajouter des centrales dans Réglages et utiliser le sélecteur. Vérifier le destinataire dans Messages avant l’envoi.
+- Créer une fiche avec le libellé exact de Myha. Les modèles standards suivent le nom tant qu’ils ne sont pas personnalisés. Déplier les commandes pour les corriger. Les commandes personnelles, les horaires et les scénarios sont indépendants. Après renommage, contrôler leurs textes.
+- Filtrer par pièce ou favori. Utiliser le menu de la fiche pour la dupliquer, la modifier, la déplacer ou la supprimer. Glisser les cartes sur ordinateur.
+- Scénarios assemble des actions ou rappelle un raccourci déjà connu de la centrale. Enregistrer conserve une fiche locale. Aucun raccourci n’est créé sur Myha par cet enregistrement.
+- Automatisations prépare un SMS horaire à partir d’une action. La date précise utilise le jour et le mois sans année. Après modification des champs, le texte est régénéré. Vérifier la réponse de Myha et demander la liste des programmes. Supprimer ou modifier un modèle local laisse intact le programme distant.
+- Réglages → Abonnés et alertes sépare le carnet local des demandes envoyées par SMS. Les alertes concernent le téléphone expéditeur. Les droits dépendent de la centrale. Les brouillons issus de ce menu sont exclus de l’historique.
+- Réglages → Historique garde jusqu’à 50 préparations par centrale. L’application ne lit ni état, ni réponse, ni preuve d’envoi.
+- Le stockage local et les sauvegardes sont en clair. Le masquage est visuel. Ne pas stocker de code secret. Les applications hébergées sur la même origine partagent le stockage. Préférer un domaine dédié en production.
+- Un partage ajoute une centrale après confirmation. Le fichier partagé et le QR excluent les contacts et l’historique. Le numéro est facultatif. Relire les SMS personnalisés pour retirer les autres informations privées. Un QR transporte un lien en clair dans le fragment après #. Utiliser l’appareil photo du téléphone, puis vérifier le navigateur d’ouverture. Pour une PWA isolée de Safari, coller le lien dans Sauvegarde et partage. Utiliser le JSON pour les grandes configurations. La première ouverture sur un nouvel appareil nécessite Internet.
 
-Le cache contient uniquement les ressources statiques. Les réglages sont dans localStorage sous domethic.myha.v1. Les sites hébergés sur la même origine partagent ce stockage. Privilégier un domaine dédié pour la production. Le fichier JSON est en clair. Ne jamais le publier dans Git. Une restauration remplace les réglages après confirmation. Éviter les codes secrets.
+## Référence et recette
 
-## Recette sur iPhone et Android
+Modèles établis à partir des fonctions de la V900, notamment interpreteur.cpp (préférences d’alerte, liste, ajout et suppression de téléphones, programmation horaire et règle 12 des dates). Les exemples restent éditables. La longueur en octets UTF-8 est un contrôle préventif, pas un calcul de segments SMS. Le logiciel ne reproduit pas tout le parseur embarqué. Valider notamment les libellés, les modes fil pilote, les scénarios composés et les dates sur le matériel concerné.
 
-- Installer, ouvrir depuis l’icône en ligne puis enregistrer un numéro de test autorisé.
-- Créer une fiche avec accents, espaces et &. Vérifier destinataire et corps dans la messagerie sans envoyer.
-- Modifier, exporter, supprimer puis restaurer. Vérifier le refus d’un fichier invalide.
-- Couper Internet, fermer et relancer depuis l’icône. Vérifier les fiches et le brouillon. L’envoi nécessite le réseau SMS.
-- Pour chaque publication, changer la version du cache dans sw.js et actualiser la liste des fichiers. Fermer toutes les fenêtres de l’application après chargement de la mise à jour puis rouvrir.
+Lancer node tests/check.cjs avec Node 20 ou plus récent. Les tests simulent le DOM, le stockage, les liens iOS et Android et le cache. Vérifier sur téléphones la mise à jour depuis V1, l’ouverture hors ligne, l’icône Safari, les commandes avec accents, les sauvegardes et la lecture du QR. Utiliser un numéro de test autorisé et vérifier la réponse de la centrale avant diffusion.
 
-L’icône maison est une proposition graphique pour la V1.
+Le pictogramme maison est celui de la V1. Le générateur local qr.js est adapté des modules QRCode de qrcode-terminal. Voir NOTICE.txt.

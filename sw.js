@@ -1,8 +1,24 @@
 // Incrémenter la version à chaque publication. Isoler les dépôts du même domaine.
 const prefix = 'myha:' + self.registration.scope + ':';
-const cacheName = prefix + 'v1';
-const files = ['./','index.html','app.js','style.css','manifest.json',
-  'icons/180.png','icons/192.png','icons/512.png'];
+const cacheName = prefix + 'v2.4.0';
+const files = [
+  "./",
+  "index.html",
+  "app.js",
+  "style.css",
+  "manifest.json",
+  "qr.js",
+  "favicon.ico",
+  "icons/180.png",
+  "icons/192.png",
+  "icons/512.png",
+  "icons/apple-touch-icon.png",
+  "icons/favicon-16x16.png",
+  "icons/favicon-32x32.png",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/icon-maskable.png"
+];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache =>
     cache.addAll(files.map(path => new Request(path,{cache:'reload'})))));
