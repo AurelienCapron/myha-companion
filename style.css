@@ -83,3 +83,13 @@ body{padding:0;background:white;color:black}
 #guideBar{border-top:1px solid var(--edge);padding-top:6px}
 #demo:empty,#update:empty,#undo:empty{display:none}
 body.protected dialog:not([open]){display:none}
+/* V4.0.1 : séparer les deux rangées et garder le bas des formulaires accessible. */
+#modal{max-height:88vh;max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:76px;padding-top:0}
+#modal>.row{position:sticky;top:0;z-index:2;background:var(--card);padding:8px 0;border-bottom:1px solid var(--edge)}
+#form{padding-bottom:12px}
+#form>.tools+.wrap,#form>.tools+.tools{margin-top:14px}
+#form>.tools+.wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:10px}
+#form select{min-height:44px}
+body:has(#modal[open]){overflow:hidden}
+body:has(#modal[open]) nav{visibility:hidden}
+@media(min-width:580px){#modal{width:min(94vw,550px)}}

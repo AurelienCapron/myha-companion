@@ -415,7 +415,8 @@ function collection(planning){
   const items=planning?site().plans:site().scenes, edit=planning?plan:scene;
   screenArea.append(box('row',el('h2',planning?'Automatisations':'Mes scénarios'),btn('+ Créer',()=>edit(),'primary')));
   screenArea.append(planning?box('tools',btn('Planning',calendar),btn('Plusieurs jours',batch)):btn('Bibliothèque par profil',templates,'wide'));
-  if(planning)screenArea.append(el('p','Modèles locaux. Consultez les programmes de Myha avant de renvoyer un ordre.'),
+  if(planning&&!demo)screenArea.append(el('p','Modèles enregistrés sur cet appareil. En navigation privée, exportez-les avant de fermer la session.'),btn('Sauvegarder mes modèles et autres réglages',share,'wide'));
+  if(planning)screenArea.append(el('p','Consultez les programmes de Myha avant de renvoyer un ordre.'),
     btn('Demander les programmes',()=>draft('Programmes','Liste des programmes')));
   if(planning)screenArea.append(btn('Effacer un programme sur Myha',()=>removeRemote('programme'),'plain'));
   else screenArea.append(box('wrap',btn('Lister les macros',()=>draft('Macros','Liste des macros')),btn('Définir une macro',()=>macroEditor()),btn('Effacer une macro',()=>removeRemote('macro'),'plain')));
@@ -570,7 +571,7 @@ function settings(){
     btn('Configurer cette centrale',()=>configure()),btn('+ Ajouter une centrale',()=>configure(true)),
     btn('Abonnés et alertes',contacts),btn('Historique des SMS',historyView),
     btn('Sauvegarde et partage',share),btn('Guide d’installation',install)),
-    el('p','Myha Companion · 4.0.0 · Données locales uniquement'));
+    el('p','Myha Companion · 4.0.1 · Données locales uniquement'));
 }
 const paths=[
   'M3 11 12 3 21 11V21H15V14H9V21H3Z',
