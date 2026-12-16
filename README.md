@@ -1,4 +1,4 @@
-# Myha Companion 2.5.0
+# Myha Companion 4.0.0
 
 PWA statique en français pour une ou plusieurs centrales Myha. HTML, CSS, JS natif et générateur QR embarqué. Aucun service applicatif, outil de compilation ou appel à un CDN. Les SMS sont préparés sur le téléphone. La messagerie demande la confirmation de l’utilisateur.
 
@@ -31,12 +31,33 @@ Modèles établis à partir des fonctions de la V900, notamment interpreteur.cpp
 
 Lancer node tests/check.cjs avec Node 20 ou plus récent. Les tests simulent le DOM, le stockage, les liens iOS et Android et le cache. Vérifier sur téléphones la mise à jour depuis V1, l’ouverture hors ligne, l’icône Safari, les commandes avec accents, les sauvegardes et la lecture du QR. Utiliser un numéro de test autorisé et vérifier la réponse de la centrale avant diffusion.
 
-Le pictogramme maison est celui de la V1. Le générateur local qr.js est adapté des modules QRCode de qrcode-terminal. Voir NOTICE.txt.
+Les icônes proviennent du symbole Domethic System de la page 22 du manuel Radio. Le générateur local qr.js est adapté des modules QRCode de qrcode-terminal. Voir NOTICE.txt.
 
 ## Notices du 22 novembre 2026
 
-Le guide local notices.js reprend des exemples et des adaptations des manuels Radio et Mixte fournis par Domethic System. Les références sont les numéros imprimés. Les PDF complets ne sont pas publiés. Le guide est sélectif et ne couvre ni le câblage, ni les procédures administrateur, ni la remise à zéro.
+Le guide local notices.js reprend des exemples et des adaptations des manuels Radio et Mixte fournis par Domethic System. Les références sont les numéros imprimés. Les deux PDF fournis sont servis publiquement dans docs/ après déploiement et mis en cache. Le guide est sélectif et ne couvre ni le câblage, ni les procédures administrateur, ni la remise à zéro.
 
 Les anciennes installations passent à « À préciser ». Choisir le modèle dans la configuration de chaque centrale. Seules les commandes communes sont proposées dans le guide en attendant ce choix. Les anciennes commandes restent inchangées, y compris les fiches fil pilote et les scénarios personnalisés. Pour adopter les nouveaux modèles, modifier la fiche et choisir Régénérer après vérification des textes à conserver.
 
 Les actions de scénario sont reliées par « et ». Pour définir une macro, saisir son nom et ses ordres puis envoyer la définition avec « = ». Le numéro d’une macro ou d’un programme doit être lu dans la réponse de la centrale, jamais déduit de la position de la fiche. L’envoi des commandes reste manuel. Vérifier les retours sur le matériel installé.
+
+## Nouveautés de la version 4
+
+La V4 conserve la clé de données de la V2. Fermer tous les anciens onglets avant de modifier les données dans la nouvelle version. Une ancienne version ne connaît pas les champs V4. Exporter un fichier avant toute migration. La taille du téléchargement initial inclut désormais les deux notices PDF.
+
+- Première ouverture : sélectionner le modèle et renseigner le numéro, envoyer Info puis confirmer la réception. Le parcours d’appairage est guidé, chaque étape reste sous votre contrôle.
+- Démonstration : ouvrir Réglages ou ajouter ?open=demo à l’adresse de la PWA. Les liens de simulation ne déclenchent pas Messages. Les modifications restent en mémoire jusqu’à la sortie de démo.
+- Import : copier dans la zone de texte les réponses complètes, en conservant les retours à la ligne. Les tests utilisent des exemples reconstitués du code V900. Relire les données, décocher les lignes indésirables et confirmer. Les entrées et récepteurs inconnus utilisent Info par prudence. Les noms d’équipements existants et les macros locales sont préservés. Un alias ne lance que son nom. Les relevés se cumulent jusqu’à 250 entrées et sont datés de l’import. Ils peuvent être périmés. Une suppression effectuée sur Myha n’est pas synchronisée. Pour repartir de zéro, effacer les relevés. Les programmes simples peuvent être adaptés en modèle. Un horaire complexe reste consultable.
+- Chauffage : trois zones, consignes favorites et durée. Le fil pilote agit globalement. Contrôler les consignes et le comportement de la durée sur la centrale.
+- Planning : jour de début, durée ou heure de fin, parité, doublons et chevauchements indicatifs. Un modèle par jour sélectionné. Consulter la liste des programmes déjà présents. Le nombre affiché est une estimation, pas une lecture de la mémoire. L’envoi des modèles se fait un par un.
+- Personnalisation : thème, ordre des onglets, français ou anglais pour les principales commandes de navigation. Les textes techniques et les commandes restent en français. Le mode simplifié privilégie les favoris, dans l’ordre des fiches, dans la limite de six actions. Le mode installateur ajoute la réception de chantier, l’export de modèle et l’impression. Choisir Enregistrer en PDF dans le dialogue système. Vérifier les noms et textes libres avant de partager un modèle.
+- Protection : verrou d’interface facultatif au démarrage puis après une minute passée en arrière-plan. Il ne chiffre pas localStorage et ne protège pas contre quelqu’un ayant accès aux outils du navigateur. Les exports chiffrés utilisent le format Myha-AES-GCM-1, AES-256-GCM et PBKDF2-SHA-256 (600000 itérations). Tester la restauration avec le bon mot de passe avant de retirer une ancienne sauvegarde. Aucun service de récupération du mot de passe. Les autres exports et QR restent en clair.
+- Raccourcis : ?open=heat, ?open=week, ?open=sms, ?open=demo. Leur présence dans le menu de l’icône dépend du navigateur. Après installation de cette version, la prochaine mise à jour disponible propose de recharger. Les messages peuvent être facturés en plusieurs segments selon le téléphone et l’opérateur.
+- Vérification sur appareil avant diffusion : installation, lancement hors ligne, lecture des PDF, impression, QR, chiffrement et restauration, verrou après retour, réception réelle V900 (formats et SMS multiples), appairages et envoi depuis iOS et Android. Les tests Node ne remplacent pas cette recette.
+
+### Modules
+
+- reports.js traite les relevés et le tableau de bord.
+- comfort.js gère les consignes et le planning.
+- privacy.js contient le verrou, le chiffrement et le décompte des segments.
+- journeys.js regroupe la démo, la première installation, les préférences et la mise en service.

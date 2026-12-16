@@ -1,10 +1,11 @@
 // Incrémenter la version à chaque publication. Isoler les dépôts du même domaine.
 const prefix = 'myha:' + self.registration.scope + ':';
-const cacheName = prefix + 'v2.5.0';
+const cacheName = prefix + 'v4.0.0';
 const files = [
   "./",
   "index.html",
   "app.js",
+  "journeys.js","privacy.js","reports.js","comfort.js","docs/radio.pdf","docs/mixte.pdf","icons/logo.png",
   "notices.js",
   "style.css",
   "manifest.json",
@@ -40,4 +41,8 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(cacheName);
     return await cache.match(req,{ignoreSearch:true}) || fetch(req);
   })());
+});
+
+self.addEventListener('message',event=>{
+  if(event.data==='activate')event.waitUntil(self.skipWaiting());
 });

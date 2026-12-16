@@ -2,7 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 process.chdir(__dirname+'/..');
 class NodeMock{
-  constructor(tag){this.tag=tag;this.children=[];this.value='';this.style={};this.textContent=''}
+  constructor(tag){this.tag=tag;this.children=[];this.value='';this.validity={valid:true};this.dataset={};this.classList={toggle(){},add(){},remove(){}};this.style={};this.textContent=''}
+  addEventListener(){}
   append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
   prepend(node){this.children.unshift(node)}
   add(node){this.append(node);if(this.children.length===1)this.value=node.value}
@@ -14,11 +15,11 @@ class NodeMock{
   querySelectorAll(tag){return this.children.flatMap(n=>[...(n.tag===tag?[n]:[]),...n.querySelectorAll(tag)])}
   getContext(){return {fillRect(){}}}
 }
-function test(userAgent){
+async function test(userAgent){
   let stored,clip;
   const ids={},nav=new NodeMock('nav');
   const raw=JSON.stringify({version:1,phone:'+33600000000',devices:[{name:'Séjour',actions:[['Test','Éco & été']]}]});
-  const env={document:{getElementById:id=>ids[id]??=new NodeMock(id),createElement:t=>new NodeMock(t),
+  const env={URLSearchParams,crypto:require('node:crypto').webcrypto,document:{body:new NodeMock('body'),getElementById:id=>ids[id]??=new NodeMock(id),createElement:t=>new NodeMock(t),
     createElementNS:(_,t)=>new NodeMock(t),querySelector:()=>nav},
     window:{addEventListener(){},scrollTo(){}},location:{hash:'',href:'https://example.org/myha-companion/'},
     localStorage:{getItem:k=>k.endsWith('v1')?raw:stored,setItem:(k,v)=>stored=v},
@@ -26,7 +27,7 @@ function test(userAgent){
     alert:m=>{if(m!=='Lien copié.')throw Error(m)},confirm:()=>true,structuredClone,TextEncoder,TextDecoder,atob,btoa};
   vm.createContext(env);
   const run=s=>vm.runInContext(s,env);
-  for(const name of ['qr.js','notices.js','app.js'])run(fs.readFileSync(name,'utf8'));
+  for(const name of ['qr.js','notices.js','privacy.js','reports.js','comfort.js','journeys.js','app.js'])run(fs.readFileSync(name,'utf8'));
   const click=text=>ids.form.querySelectorAll('button').find(b=>b.textContent===text).onclick();
   const inputs=()=>ids.form.querySelectorAll('input');
   const submit=()=>ids.form.onsubmit({preventDefault(){}});
@@ -72,6 +73,36 @@ function test(userAgent){
   assert.equal(ids.form.querySelectorAll('textarea')[0].value,'Nuit=Ferme les volets');
   run("removeRemote('programme')");inputs()[0].value='4';inputs()[0].oninput();
   assert.equal(ids.form.querySelectorAll('textarea')[0].value,'Efface le programme 4');
+  const previous=stored;
+  run('demoMode()');
+  assert.equal(run('site().devices.length'),11);
+  assert.equal(run('site().plans.length'),4);
+  assert.equal(run("smsLink('Test','Info').href"),'#');
+  run('save(s=>s.name="Test");dashboard();thermostat();calendar();batch();templates();pairing();installer();preferences();welcome();demoMode()');
+  assert.equal(stored,previous);
+  env.sample='LISTE DES EQUIPEMENTS :\nRECEPTEUR RADIO N.1\nNOM : lumière bureau (AVEC RETOUR SMS)\nENTREE FILAIRE N.3\nNOM : interrupteur\nACTION ALLUMAGE : rien\nACTION EXTINCTION : rien\nMACRO N.3\nnuit=\néteins les lumières\nPROGRAMME N.5 (Lou)\nJE DOIS EXECUTER :\nouvre les volets\nTOUS LES JOURS\nA 8H00\n(Admin) Anne : +33600000001\n16-12 08h12 (Anne) test\nQUALITE DU SIGNAL :\n27/30\nALARME DESACTIVEE\nSONDE N.2\nPOUR L\'EQUIPEMENT\nCuisine : 19 DEGRES\nSIMULATION DE PRESENCE ACTIVEE';
+  assert.equal(run('analyze(sample).rows.length'),10);
+  run('save(s=>mergeReport(s,analyze(sample).rows,new Date().toISOString()))');
+  run('save(s=>mergeReport(s,analyze(sample).rows,new Date().toISOString()))');
+  assert.equal(run('site().devices.length'),2);
+  assert.equal(run('site().scenes[0].sms'),'nuit');
+  assert.equal(run('site().people.length'),1);
+  assert.equal(run('shareData(false).sites[0].reports.length'),0);
+  assert.equal(run('site().reports.length'),10);
+  assert.equal(run("simplePlan(site().reports.find(x=>x.kind==='Programme')).time"),'08:00');
+  run("save(s=>s.language='English');go(3);save(s=>s.language='Français');go(0)");
+  assert.equal(run("segments('^'.repeat(81))"),'GSM-7 · 2 SMS estimés');
+  assert.equal(run("segments('😀'.repeat(36))"),'Unicode · 2 SMS estimés');
+  assert.equal(run("overlaps({day:'Chaque lundi',time:'22:00',end:'05:00'},{day:'Chaque mardi',time:'04:00'})"),true);
+  assert.equal(run("overlaps({day:'Chaque lundi',time:'22:00',end:'05:00'},{day:'Chaque mardi',time:'05:00'})"),false);
+  env.file=await run("seal(state,'phrase test 123')");
+  const clear=await run("unseal(file,'phrase test 123')");
+  assert.equal(JSON.stringify(clear),stored);
+  await assert.rejects(run("unseal(file,'incorrect')"));
+  run("device(0)");click('Supprimer de l’application');
+  assert.equal(run('site().devices.length'),1);
+  ids.undo.children[0].onclick();
+  assert.equal(run('site().devices.length'),2);
   console.log(userAgent,'OK');
 }
 async function worker(){
@@ -83,4 +114,4 @@ async function worker(){
   for(const url of urls)assert.equal(await new Promise(resolve=>handlers.fetch({request:{url,method:'GET'},respondWith:resolve})),'local');
   console.log(urls.length,'ressources disponibles dans le cache simulé');
 }
-test('iPhone');test('Android');worker();
+Promise.all([test('iPhone'),test('Android'),worker()]).catch(e=>{console.error(e);process.exitCode=1});
